@@ -192,6 +192,10 @@ def _category(status: int, value: object) -> tuple[int, str, str]:
             return 503, "overloaded_error", "The model service is overloaded. Please try again later."
         if "not enough data to satisfy transfer length header" in text or "incomplete chunked read" in text:
             return 502, "stream_incomplete", "The model response was interrupted."
+    return _http_error_category(status)
+
+
+def _http_error_category(status: int) -> tuple[int, str, str]:
     if status == 401:
         return status, "authentication_error", "Authentication failed."
     if status == 403:
