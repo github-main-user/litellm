@@ -6,7 +6,7 @@ import time
 import uuid
 from collections.abc import Callable
 from tempfile import SpooledTemporaryFile
-from typing import BinaryIO
+from typing import BinaryIO, Final
 from urllib.parse import urlsplit
 
 from starlette.datastructures import QueryParams
@@ -176,6 +176,26 @@ def _category(status: int, value: object) -> tuple[int, str, str]:
                 status = candidate
     if "rate_limit" in identifiers:
         return 429, "rate_limit_error", "Rate limit exceeded. Please try again later."
+    codes: Final = (detail.get("code"), detail.get("type"))
+    text: Final = message.lower() if isinstance(message, str) else ""
+    if status in (400, 403, 413, 422) or status >= 500:
+        if any(code in ("content_policy_violation", "content_filter", "content_policy_error") for code in codes) or (
+            "this content was flagged for possible cybersecurity risk" in text
+        ):
+            return 400, "content_policy_violation", "The model provider declined this request under its content policy."
+        if "context_length_exceeded" in codes or "your input exceeds the context window" in text:
+            return 400, "context_length_exceeded", "Input exceeds the model's context window. Shorten the conversation."
+    if status >= 500:
+        if any(code in ("overloaded_error", "server_is_overloaded") for code in codes) or (
+            "our servers are currently overloaded" in text
+        ):
+            return 503, "overloaded_error", "The model service is overloaded. Please try again later."
+        if "not enough data to satisfy transfer length header" in text or "incomplete chunked read" in text:
+            return 502, "stream_incomplete", "The model response was interrupted."
+    return _http_error_category(status)
+
+
+def _http_error_category(status: int) -> tuple[int, str, str]:
     if status == 401:
         return status, "authentication_error", "Authentication failed."
     if status == 403:
@@ -200,7 +220,10 @@ def _error(status: int, value: object, anthropic: bool, brand: str) -> tuple[int
     if anthropic:
         error["type"] = {
             "budget_exceeded": "rate_limit_error",
+            "content_policy_violation": "invalid_request_error",
+            "context_length_exceeded": "invalid_request_error",
             "service_unavailable_error": "api_error",
+            "stream_incomplete": "api_error",
             "timeout_error": "api_error",
             "server_error": "api_error",
         }.get(kind, kind)

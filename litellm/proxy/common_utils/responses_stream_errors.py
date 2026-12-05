@@ -59,12 +59,21 @@ def _original_failure(exception: Exception) -> Exception:
     return current
 
 
+class _FailureEnvelope(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    error: object = None
+
+
 def _failure_details(original: Exception) -> _FailureDetails:
-    mapped: Final = _FailureDetails.model_validate(original)
+    mapped: Final = _FailureDetails.model_validate(
+        MappingProxyType({name: getattr(original, name, None) for name in _FailureDetails.model_fields})
+    )
     body: Final = getattr(original, "body", None)
     if not isinstance(body, Mapping):
         return mapped
-    upstream: Final = _FailureDetails.model_validate(body)
+    nested: Final = _FailureEnvelope.model_validate(body).error
+    upstream: Final = _FailureDetails.model_validate(nested if isinstance(nested, Mapping) else body)
     return _FailureDetails(
         message=upstream.message or mapped.message,
         code=upstream.code if upstream.code is not None else mapped.code,

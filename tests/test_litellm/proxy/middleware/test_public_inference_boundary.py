@@ -3,6 +3,8 @@ import json
 
 import pytest
 
+from litellm.exceptions import InternalServerError
+from litellm.proxy.common_utils.responses_stream_errors import ResponsesStreamErrorState
 from litellm.proxy.middleware.public_inference_boundary import PublicInferenceBoundary
 
 
@@ -181,6 +183,48 @@ def test_sse_split_crlf_failed_response_keeps_safe_id():
     assert b'"status":"failed"' in out
     assert b'"object":"response"' in out
     assert result[-1]["more_body"] is False
+
+
+@pytest.mark.parametrize(
+    "reason,code",
+    [
+        ("This content was flagged for possible cybersecurity risk.", "content_policy_violation"),
+        ("Your input exceeds the context window of this model.", "context_length_exceeded"),
+        ("Our servers are currently overloaded.", "overloaded_error"),
+        ("peer closed connection (incomplete chunked read)", "stream_incomplete"),
+        ("unrecognized failure", "server_error"),
+    ],
+)
+def test_stream_exception_preserves_public_reason_without_exposing_provider_details(reason, code):
+    frame = ResponsesStreamErrorState().format_failure(RuntimeError(f"private-route: {reason}"))
+    result = invoke([start(200, b"text/event-stream"), body(frame.encode())], "/v1/responses")
+    event = json.loads(payload(result).split(b"data: ", 1)[1])
+    assert result[0]["status"] == 200
+    assert event["type"] == "response.failed"
+    assert event["response"]["error"]["code"] == code
+    assert b"private-route" not in payload(result)
+
+
+@pytest.mark.parametrize("code", ["context_length_exceeded", "content_policy_violation"])
+def test_structured_terminal_error_corrects_generic_http_failure(code):
+    result = invoke([start(500), body(json.dumps({"error": {"code": code, "message": "private-route"}}).encode())])
+    assert result[0]["status"] == 400
+    assert json.loads(payload(result))["error"]["code"] == code
+    assert b"private-route" not in payload(result)
+
+
+def test_stream_wrapped_provider_error_uses_nested_code_even_with_an_unknown_message():
+    failure = InternalServerError(
+        "generation failed",
+        "chatgpt",
+        "test",
+        body={"error": {"code": "content_policy_violation", "message": "private"}},
+    )
+    frame = ResponsesStreamErrorState().format_failure(failure)
+    result = invoke([start(200, b"text/event-stream"), body(frame.encode())], "/v1/responses")
+    event = json.loads(payload(result).split(b"data: ", 1)[1])
+    assert event["response"]["error"]["code"] == "content_policy_violation"
+    assert b"private" not in payload(result)
 
 
 @pytest.mark.parametrize(
