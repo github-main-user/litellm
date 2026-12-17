@@ -27,12 +27,12 @@ def resolve_identity(
     if provider == 'kling' or lab == 'kling':
         matches: Final = lab == provider and provider_connection is not None
         return ModelResolution(provider_connection=provider_connection, status='resolved' if matches else 'incompatible', provider_model=base_model if matches else None)
-    comet: Final = provider == "cometapi"
+    aggregator: Final = provider in ("cometapi", "openuncensored")
     native: Final = provider in ("anthropic", "openai", "chatgpt", "deepseek")
     expected_lab: Final = "openai" if provider == "chatgpt" else provider
     if native and lab != expected_lab:
         return ModelResolution(provider_connection=provider_connection, status="incompatible")
-    if not native and not comet:
+    if not native and not aggregator:
         return ModelResolution(provider_connection=provider_connection, status="unknown")
     saved: Final = frozenset(item for item in known_models if item.partition("/")[0] == provider)
     if saved:
@@ -42,7 +42,7 @@ def resolve_identity(
             provider_model=next(iter(saved)) if len(saved) == 1 else None,
         )
     candidate: Final = f"{provider}/{model}"
-    if comet:
+    if aggregator:
         return ModelResolution(provider_connection=provider_connection, status="resolved", provider_model=candidate)
     metadata: Final = litellm.model_cost.get(candidate) or litellm.model_cost.get(model)
     if metadata and metadata.get("litellm_provider") == provider and metadata.get("mode") in ("chat", "responses"):
