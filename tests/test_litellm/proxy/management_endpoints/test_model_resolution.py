@@ -1,3 +1,5 @@
+from typing import Final
+
 import pytest
 
 import litellm
@@ -12,6 +14,20 @@ def test_native(provider, lab, monkeypatch):
     monkeypatch.setitem(litellm.model_cost, f"{provider}/test", {"litellm_provider": provider, "mode": "responses"})
     assert resolve_identity(f"{lab}/test", "account", provider).provider_model == f"{provider}/test"
     assert resolve_identity("other/test", "account", provider).status == "incompatible"
+
+
+def test_openuncensored_routes_saved_model_with_connection_key() -> None:
+    binding: Final = resolve_identity(
+        "deepseek/flash", "account", "openuncensored", ("openuncensored/flash-uncensored",)
+    )
+    assert binding.provider_model is not None
+    model, provider, key, base = litellm.get_llm_provider(model=binding.provider_model, api_key="connection-key")
+    assert (model, provider, key, base) == (
+        "flash-uncensored",
+        "openuncensored",
+        "connection-key",
+        "https://api.openuncensored.com/v1",
+    )
 
 
 def test_saved_conflicts():
@@ -99,9 +115,8 @@ async def test_endpoint_uses_provider_despite_custom_url_and_never_exposes_secre
     from unittest.mock import AsyncMock
 
     from litellm.models.credentials import CredentialItem
-    from litellm.repositories.credentials_repository import CredentialsRepository
-
     from litellm.proxy.management_endpoints import canonical_model_endpoints as endpoint
+    from litellm.repositories.credentials_repository import CredentialsRepository
 
     table = SimpleNamespace(
         find_many=AsyncMock(
