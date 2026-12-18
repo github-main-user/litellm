@@ -4170,12 +4170,9 @@ def pre_process_non_default_params(
     )
 
     if provider_config is not None:
-        allowed_openai_params: Final = set(
-            passed_params.get("allowed_openai_params") or []
-        )
+        allowed_openai_params: Final = frozenset(passed_params.get("allowed_openai_params") or ())
         ignored_openai_params: Final = (
-            set(provider_config.get_ignored_openai_params(model))
-            - allowed_openai_params
+            frozenset(provider_config.get_ignored_openai_params(model)) - allowed_openai_params
         )
         for param in ignored_openai_params.intersection(non_default_params):
             verbose_logger.debug(
@@ -5733,6 +5730,9 @@ def _cached_get_model_info_helper(
 
 
 def get_provider_info(model: str, custom_llm_provider: str | None) -> ProviderSpecificModelInfo | None:
+    if custom_llm_provider == LlmProviders.OPENUNCENSORED.value:
+        return ProviderSpecificModelInfo(supports_function_calling=True, supports_tool_choice=True)
+
     ## PROVIDER-SPECIFIC INFORMATION
     # if custom_llm_provider == "predibase":
     #     _model_info["supports_response_schema"] = True
