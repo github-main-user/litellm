@@ -1,11 +1,25 @@
+from typing import Final
+
 import pytest
 
+import litellm
 from litellm.llms.openai_like import dynamic_config
 from litellm.llms.openai_like.dynamic_config import create_responses_config_class
 from litellm.llms.openai_like.json_loader import SimpleProviderConfig
 from litellm.types.router import GenericLiteLLMParams
 
 _BASE = {"base_url": "https://api.example.com/v1", "api_key_env": "EXAMPLE_API_KEY"}
+
+
+def test_openuncensored_forwards_tools_without_a_model_catalog_entry() -> None:
+    model: Final = "qwen3.8-27b-uncensored-fast"
+    tools: Final = [{"type": "function", "function": {"name": "get_weather", "parameters": {"type": "object"}}}]
+    params: Final = litellm.utils.get_optional_params(
+        model=model, custom_llm_provider="openuncensored", tools=tools, tool_choice="auto", drop_params=False
+    )
+    assert params["tools"] == tools
+    assert params["tool_choice"] == "auto"
+    assert litellm.supports_function_calling(model=f"openuncensored/{model}")
 
 
 def _provider(slug, **overrides):
