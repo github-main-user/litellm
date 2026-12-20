@@ -5732,6 +5732,8 @@ def _cached_get_model_info_helper(
 def get_provider_info(model: str, custom_llm_provider: str | None) -> ProviderSpecificModelInfo | None:
     if custom_llm_provider == LlmProviders.OPENUNCENSORED.value:
         return ProviderSpecificModelInfo(supports_function_calling=True, supports_tool_choice=True)
+    if custom_llm_provider == LlmProviders.XIU.value and model in ("kimi-k3", "xiu/kimi-k3"):
+        return ProviderSpecificModelInfo(supports_function_calling=True)
 
     ## PROVIDER-SPECIFIC INFORMATION
     # if custom_llm_provider == "predibase":
