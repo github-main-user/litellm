@@ -42,11 +42,12 @@ def test_xiu_routes_canonical_models_with_connection_key(base_model: str) -> Non
     )
 
 
-def test_xiu_kimi_passes_tools_to_the_chat_adapter() -> None:
-    config: Final = litellm.utils.ProviderConfigManager.get_provider_chat_config("kimi-k3", litellm.LlmProviders.XIU)
+@pytest.mark.parametrize("model", ["kimi-k3", "gemini-4-hydrogen", "gemini-4-carbon", "deepseek-flash"])
+def test_xiu_passes_tools_to_the_chat_adapter(model: str) -> None:
+    config: Final = litellm.utils.ProviderConfigManager.get_provider_chat_config(model, litellm.LlmProviders.XIU)
     assert config is not None
     tools: Final = [{"type": "function", "function": {"name": "ping", "parameters": {"type": "object"}}}]
-    assert config.map_openai_params({"tools": tools}, {}, "kimi-k3", drop_params=False) == {"tools": tools}
+    assert config.map_openai_params({"tools": tools}, {}, model, drop_params=False) == {"tools": tools}
 
 
 def test_saved_conflicts():
