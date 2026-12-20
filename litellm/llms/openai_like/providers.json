@@ -132,6 +132,11 @@
     },
     "supported_endpoints": ["/v1/chat/completions", "/v1/responses"]
   },
+  "xiu": {
+    "base_url": "https://router-api.xiu.ai/v1",
+    "api_key_env": "XIU_API_KEY",
+    "supported_endpoints": ["/v1/chat/completions"]
+  },
   "neosantara": {
     "base_url": "https://api.neosantara.xyz/v1",
     "api_key_env": "NEOSANTARA_API_KEY",

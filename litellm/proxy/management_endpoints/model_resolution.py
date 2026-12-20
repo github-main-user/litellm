@@ -31,7 +31,7 @@ def resolve_identity(
             status="resolved" if matches else "incompatible",
             provider_model=base_model if matches else None,
         )
-    aggregator: Final = provider in ("cometapi", "openuncensored")
+    aggregator: Final = provider in ("cometapi", "openuncensored", "xiu")
     native: Final = provider in ("anthropic", "openai", "chatgpt", "deepseek")
     expected_lab: Final = "openai" if provider == "chatgpt" else provider
     if native and lab != expected_lab:

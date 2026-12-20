@@ -30,6 +30,18 @@ def test_openuncensored_routes_saved_model_with_connection_key() -> None:
     )
 
 
+@pytest.mark.parametrize("base_model", ["deepseek/example", "moonshot/example", "google/example"])
+def test_xiu_routes_canonical_models_with_connection_key(base_model: str) -> None:
+    binding: Final = resolve_identity(base_model, "xiu-account", "xiu")
+    assert binding.provider_model == "xiu/example"
+    assert litellm.get_llm_provider(model=binding.provider_model, api_key="connection-key") == (
+        "example",
+        "xiu",
+        "connection-key",
+        "https://router-api.xiu.ai/v1",
+    )
+
+
 def test_saved_conflicts():
     assert (
         resolve_identity("openai/test", "a", "openai", ["openai/custom", "openai/custom"]).provider_model
